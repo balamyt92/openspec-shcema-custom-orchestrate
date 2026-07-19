@@ -1,11 +1,14 @@
 schema: custom-orchestrate
 
+# Sample project config shipped with the pack.
+# After install.sh, merge these ideas into the target project's openspec/config.yaml
+# and replace context with your stack/conventions.
+
 context: |
   Schema: custom-orchestrate — see openspec/schemas/custom-orchestrate/.
   When schemaName is custom-orchestrate, follow AGENT-OVERLAY.md and roles.md
   (skill: .agents/skills/custom-orchestrate/SKILL.md → pack skill/).
-  App: PHP 8.3 / Symfony 7 Console under app/; PHPUnit; API docs docs/SERVER_API.md.
-  Design gate: user checks ## Approval in design.md (agents must not self-approve design).
+  Design gate: user checks ## Approval in design.md (agents must not self-approve).
   Apply: one ## N. block → implementer → reviews/block-N.md (code-reviewer Verdict).
   Do not edit generated openspec-* tool skills (.pi/.cursor/.claude/…).
 

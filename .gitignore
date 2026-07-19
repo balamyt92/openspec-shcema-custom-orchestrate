@@ -1,0 +1,9 @@
+# Project-local OpenSpec data (not part of the schema pack)
+changes/
+specs/
+
+# Local / OS noise
+.DS_Store
+*.swp
+*~
+*.tmp
