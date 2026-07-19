@@ -1,0 +1,179 @@
+name: custom-orchestrate
+version: 1
+description: >
+  Role-orchestrated workflow — proposal/specs, user-gated design loop,
+  block-based apply with code review, then verify/archive.
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Initial proposal document outlining the change
+    template: proposal.md
+    instruction: |
+      ROLE: planner
+
+      Create the proposal document that establishes WHY this change is needed.
+
+      Sections:
+      - **Why**: 1-2 sentences on the problem or opportunity. What problem does this solve? Why now?
+      - **What Changes**: Bullet list of changes. Be specific about new capabilities, modifications, or removals. Mark breaking changes with **BREAKING**.
+      - **Capabilities**: Identify which specs will be created or modified:
+        - **New Capabilities**: List capabilities being introduced. Each becomes a new `specs/<name>/spec.md`. Use kebab-case names (e.g., `user-auth`, `data-export`).
+        - **Modified Capabilities**: List existing capabilities whose REQUIREMENTS are changing. Only include if spec-level behavior changes (not just implementation details). Each needs a delta spec file. Check `openspec/specs/` for existing spec names. Leave empty if no requirement changes.
+      - **Impact**: Affected code, APIs, dependencies, or systems.
+
+      IMPORTANT: The Capabilities section is critical. It creates the contract between
+      proposal and specs phases. Research existing specs before filling this in.
+      Each capability listed here will need a corresponding spec file.
+
+      Keep it concise (1-2 pages). Focus on the "why" not the "how" -
+      implementation details belong in design.md.
+
+      Do NOT write production code in this phase.
+    requires: []
+
+  - id: specs
+    generates: "specs/**/*.md"
+    description: Detailed specifications for the change
+    template: spec.md
+    instruction: |
+      ROLE: planner
+
+      Create specification files that define WHAT the system should do.
+
+      Create one spec file per capability listed in the proposal's Capabilities section.
+      - New capabilities: use the exact kebab-case name from the proposal (specs/<capability>/spec.md).
+      - Modified capabilities: use the existing spec folder name from openspec/specs/<capability>/ when creating the delta spec at specs/<capability>/spec.md.
+
+      Delta operations (use ## headers):
+      - **ADDED Requirements**: New capabilities
+      - **MODIFIED Requirements**: Changed behavior - MUST include full updated content
+      - **REMOVED Requirements**: Deprecated features - MUST include **Reason** and **Migration**
+      - **RENAMED Requirements**: Name changes only - use FROM:/TO: format
+
+      Format requirements:
+      - Each requirement: `### Requirement: <name>` followed by description
+      - Use SHALL/MUST for normative requirements (avoid should/may)
+      - Each scenario: `#### Scenario: <name>` with WHEN/THEN format
+      - **CRITICAL**: Scenarios MUST use exactly 4 hashtags (`####`). Using 3 hashtags or bullets will fail silently.
+      - Every requirement MUST have at least one scenario.
+
+      MODIFIED requirements workflow:
+      1. Locate the existing requirement in openspec/specs/<capability>/spec.md
+      2. Copy the ENTIRE requirement block (from `### Requirement:` through all scenarios)
+      3. Paste under `## MODIFIED Requirements` and edit to reflect new behavior
+      4. Ensure header text matches exactly (whitespace-insensitive)
+
+      Common pitfall: Using MODIFIED with partial content loses detail at archive time.
+      If adding new concerns without changing existing behavior, use ADDED instead.
+
+      Specs should be testable - each scenario is a potential test case.
+      Do NOT write production code in this phase.
+    requires:
+      - proposal
+
+  - id: design
+    generates: design.md
+    description: Technical design (architect draft; user-gated approval loop)
+    template: design.md
+    instruction: |
+      ROLE: architect
+
+      Create or revise design.md explaining HOW to implement the change.
+
+      This artifact is part of a **user-gated design loop**:
+      1. Architect drafts/updates design.md (leave ## Approval unchecked).
+      2. Orchestrator presents the design to the **user** in chat.
+      3. If the user requests agent review, invoke ROLE: review-architect and
+         write findings using templates/design-review.md as
+         `design-review.md` in the change folder (optional file, not a schema gate).
+      4. If the user has objections → revise design.md and repeat from step 2.
+      5. Only after explicit user acceptance in chat may ## Approval be checked.
+         The architect MUST NOT self-approve. Orchestrator may check the box
+         only after clear user confirmation.
+
+      Do NOT proceed to tasks until ## Approval is checked.
+
+      Sections (see template):
+      - **Context**, **Goals / Non-Goals**, **Decisions**, **Risks / Trade-offs**
+      - **Migration Plan** / **Open Questions** when useful
+      - **Approval** (user gate)
+
+      Focus on architecture and approach, not line-by-line implementation.
+      Reference the proposal for motivation and specs for requirements.
+      Do NOT write production code in this phase.
+    requires:
+      - proposal
+      - specs
+
+  - id: tasks
+    generates: tasks.md
+    description: Implementation checklist grouped into reviewable blocks
+    template: tasks.md
+    instruction: |
+      ROLE: planner
+
+      PRECONDITION: design.md ## Approval must be checked (user accepted the design).
+      If not approved, stop and return to the design loop — do not invent tasks yet.
+
+      Create the task list that breaks down the implementation work.
+
+      **IMPORTANT: Follow the template below exactly.** The apply phase parses
+      checkbox format to track progress. Tasks not using `- [ ]` won't be tracked.
+
+      **Block rule (custom-orchestrate):**
+      - Each `## N. Title` heading is ONE atomic **block** — the unit of apply + code review.
+      - Checkboxes inside a block are steps, not separate review boundaries.
+      - Size blocks so one implementer pass + one code review is coherent.
+
+      Guidelines:
+      - Group related tasks under ## numbered headings (each heading = one block)
+      - Each task MUST be a checkbox: `- [ ] X.Y Task description`
+      - Order blocks by dependency
+      - After a code-review Request changes, new fix checkboxes are appended inside
+        the SAME block (e.g. 1.4, 1.5), never as a new ## heading unless scope truly expands
+
+      Example:
+      ```
+      ## 1. Setup
+
+      - [ ] 1.1 Create new module structure
+      - [ ] 1.2 Add dependencies to package.json
+
+      ## 2. Core Implementation
+
+      - [ ] 2.1 Implement data export function
+      - [ ] 2.2 Add CSV formatting utilities
+      ```
+
+      Reference specs for what needs to be built, design for how to build it.
+      Do NOT write production code in this phase.
+    requires:
+      - specs
+      - design
+
+apply:
+  requires: [tasks]
+  tracks: tasks.md
+  instruction: |
+    ROLE: orchestrator (delegates to implementer and code-reviewer)
+
+    Runtime-agnostic: invoke roles via whatever subagent/tooling is available.
+    Work **one block at a time** (`## N.` in tasks.md).
+
+    For each incomplete block N (has unchecked boxes, or needs re-review):
+    1. ROLE: implementer — implement ONLY block N checkboxes; mark them [x] when done.
+    2. ROLE: code-reviewer — write/update `reviews/block-N.md` using template
+       `block-review.md` (copy structure from the schema templates folder).
+       Verdict MUST be `Approve` or `Request changes`.
+    3. If Approve → proceed to the next block.
+    4. If Request changes:
+       - Append new fix checkboxes inside the SAME ## N. block (continue N.x numbering).
+       - Re-run implementer for those new/open items in block N only.
+       - Re-run code-reviewer (update reviews/block-N.md; note re-review count).
+       - Soft limit: 2 re-review cycles, then escalate to the user.
+    5. Do not start block N+1 until block N has Verdict: Approve.
+
+    After all blocks are Approve-reviewed, suggest /opsx-verify then archive.
+    Verify MUST confirm every `## N.` block has reviews/block-N.md with Verdict: Approve.
+
+    Optional design-review.md is never required for apply.

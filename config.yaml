@@ -1,0 +1,26 @@
+schema: custom-orchestrate
+
+context: |
+  Schema: custom-orchestrate — see openspec/schemas/custom-orchestrate/.
+  When schemaName is custom-orchestrate, follow AGENT-OVERLAY.md and roles.md
+  (skill: .agents/skills/custom-orchestrate/SKILL.md → pack skill/).
+  App: PHP 8.3 / Symfony 7 Console under app/; PHPUnit; API docs docs/SERVER_API.md.
+  Design gate: user checks ## Approval in design.md (agents must not self-approve design).
+  Apply: one ## N. block → implementer → reviews/block-N.md (code-reviewer Verdict).
+  Do not edit generated openspec-* tool skills (.pi/.cursor/.claude/…).
+
+rules:
+  proposal:
+    - "ROLE: planner; no production code"
+    - "Do not create reviews/block-*.md"
+  specs:
+    - "ROLE: planner; MUST/SHALL + WHEN/THEN scenarios"
+  design:
+    - "ROLE: architect"
+    - "Leave ## Approval unchecked until the user explicitly accepts in chat"
+    - "Do not self-approve design; orchestrator checks the box only after user confirmation"
+    - "If user requests agent design review, write design-review.md from templates/design-review.md"
+  tasks:
+    - "ROLE: planner; refuse until design.md ## Approval is checked"
+    - "Each ## N. heading is one apply/review block"
+    - "Fix items from code review stay inside the same ## N. block"
